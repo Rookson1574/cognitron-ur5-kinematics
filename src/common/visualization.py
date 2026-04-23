@@ -231,3 +231,32 @@ def plot_tcp_velocity(
     plt.savefig(out_path, dpi=150)
     plt.close()
     print(f"Plot saved → {out_path}")
+
+
+def plot_manipulability(
+    waypoint_indices: np.ndarray,   # (T,)
+    manipulability: np.ndarray,     # (T,)
+    singular_mask: np.ndarray,      # (T,) bool
+    threshold: float,
+    out_path: str,
+    title: str = "Manipulability Along Path",
+):
+    fig, ax = plt.subplots(figsize=(12, 4))
+    ax.plot(waypoint_indices, manipulability, color="steelblue", lw=1.5, label="Yoshikawa index")
+    ax.axhline(threshold, color="red", ls="--", lw=1, label=f"Singularity threshold ({threshold:.3f})")
+    if singular_mask.any():
+        ax.scatter(
+            waypoint_indices[singular_mask],
+            manipulability[singular_mask],
+            color="red", s=20, zorder=5, label=f"Near-singular ({singular_mask.sum()})",
+        )
+    ax.set_xlabel("Waypoint index")
+    ax.set_ylabel("Manipulability w")
+    ax.set_title(title)
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    plt.tight_layout()
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_path, dpi=150)
+    plt.close()
+    print(f"Plot saved → {out_path}")

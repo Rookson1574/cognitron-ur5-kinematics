@@ -18,6 +18,12 @@ POSE_COLS = ["Waypoint_idx", "x", "y", "z", "qw", "qx", "qy", "qz"]
 # Objective 3 extra column
 OBJ3_COLS = POSE_COLS + ["target_speed_mm_s"]
 
+# Objective 2 output columns
+OBJ2_COLS = POSE_COLS + [
+    "q1", "q2", "q3", "q4", "q5", "q6",
+    "manipulability", "is_singular",
+]
+
 
 # --------------------------------------------------------------------------
 # Quaternion helpers
@@ -62,6 +68,18 @@ def save_pose_csv(waypoints: List[dict], path: str, extra_cols: Optional[List[st
     """Save a pose CSV (Objective 2/3 input format)."""
     cols = POSE_COLS + (extra_cols or [])
     df = pd.DataFrame(waypoints, columns=cols)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    print(f"Saved {len(df)} waypoints → {path}")
+
+
+def save_obj2_csv(rows: List[dict], path: str):
+    """
+    Save Objective 2 joint-trajectory CSV.
+    Each dict must have: Waypoint_idx, x, y, z, qw, qx, qy, qz,
+                         q1..q6, manipulability, is_singular
+    """
+    df = pd.DataFrame(rows, columns=OBJ2_COLS)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(path, index=False)
     print(f"Saved {len(df)} waypoints → {path}")
