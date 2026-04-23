@@ -384,9 +384,6 @@ def main():
     csv_out.parent.mkdir(parents=True, exist_ok=True)
     save_obj1_csv(results, str(csv_out))
 
-    reach_pos   = np.array([[r["x"], r["y"], r["z"]] for r in results if     r["Reachable"]]) or np.empty((0,3))
-    unreach_pos = np.array([[r["x"], r["y"], r["z"]] for r in results if not r["Reachable"]]) or np.empty((0,3))
-    # numpy can't do `or` on arrays; fix:
     reach_pos   = np.array([[r["x"], r["y"], r["z"]] for r in results if     r["Reachable"]])
     unreach_pos = np.array([[r["x"], r["y"], r["z"]] for r in results if not r["Reachable"]])
     if len(reach_pos)   == 0: reach_pos   = np.empty((0, 3))
