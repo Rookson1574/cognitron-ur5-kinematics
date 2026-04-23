@@ -111,18 +111,20 @@ def main():
     )
 
     # ── 8. Manipulability index ──────────────────────────────────────
+    # q_home (all zeros) is a degenerate/singular config for the UR5
+    # (arm fully horizontal, det(J) = 0). Use the known elbow-up config.
     print()
-    m_home = robot.manipulability(q_home)
+    m_elbow = robot.manipulability(q_known)
     m_near_singular = robot.manipulability(np.array([0, -np.pi/2, 0, 0, np.pi/2, 0]))
     check(
-        "Manipulability at home",
-        m_home > 0.01,
-        f"w={m_home:.4f}",
+        "Manipulability at elbow-up pose",
+        m_elbow > 0.01,
+        f"w={m_elbow:.4f}",
     )
     check(
         "Manipulability near-singular config",
-        m_near_singular < m_home,
-        f"w={m_near_singular:.4f} (lower than home={m_home:.4f})",
+        m_near_singular < m_elbow,
+        f"w={m_near_singular:.4f} (lower than elbow-up={m_elbow:.4f})",
     )
 
     # ── 9. Frame render ──────────────────────────────────────────────

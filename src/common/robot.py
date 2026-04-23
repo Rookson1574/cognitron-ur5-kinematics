@@ -140,19 +140,17 @@ class UR5Robot:
         """
         if seed is not None:
             self.set_joints(seed)
-            rest = seed.tolist()
-        else:
-            rest = [0.0] * self.n_dof
 
+        # PyBullet's null-space IK (lowerLimits/upperLimits/restPoses variant)
+        # uses a secondary objective that trades off Cartesian accuracy for
+        # joint-space proximity, causing cm-level errors. Use the simple
+        # Jacobian IK instead — seed the robot state for continuity, then
+        # validate limits manually after.
         q_raw = p.calculateInverseKinematics(
             self.robot_id,
             self.ee_link,
             target_pos.tolist(),
             target_quat.tolist(),
-            lowerLimits=self.joint_lower.tolist(),
-            upperLimits=self.joint_upper.tolist(),
-            jointRanges=(self.joint_upper - self.joint_lower).tolist(),
-            restPoses=rest,
             maxNumIterations=max_iter,
             residualThreshold=tol,
         )
@@ -160,12 +158,12 @@ class UR5Robot:
         q = np.array(q_raw[:self.n_dof])
 
         # FK validation
-        fk_pos, _ = self.fk(q)
+        fk_pos, fk_quat = self.fk(q)
         err = float(np.linalg.norm(fk_pos - target_pos))
 
         if not self.within_limits(q):
             return q, err, "joint limit violation"
-        if err > 5e-3:   # > 5 mm residual
+        if err > 1e-3:   # > 1 mm residual
             return q, err, f"IK did not converge (residual {err*1000:.1f} mm)"
         return q, err, ""
 
