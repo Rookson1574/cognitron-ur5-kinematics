@@ -3,5 +3,5 @@ __pycache__/
 *.pyc
 .claude/
 data/outputs/
-videos/*.mp4
+# videos/*.mp4  # tracked intentionally as deliverables
 *.log
