@@ -260,13 +260,59 @@ def build_rows(df, q, dq, ddq, t, tcp_speed) -> List[dict]:
 # Video
 # ──────────────────────────────────────────────────────────────────────────────
 
-def record_video(robot: UR5Robot, q_traj: np.ndarray, video_path: str):
+VIDEO_FPS        = 30
+# SLOWDOWN_FACTOR=10 rounds all 1-3ms dt values to 1 frame, producing no
+# visible speed variation. SLOWDOWN=30 spans 1–3 frames per waypoint
+# (dt ratio 2.33×), keeping total video ≈17s while making the speed
+# difference at crossover vs lateral extremes clearly visible.
+SLOWDOWN_FACTOR  = 30.0
+
+
+def record_video(
+    robot: UR5Robot,
+    q_traj: np.ndarray,
+    timestamps: np.ndarray,
+    video_path: str,
+) -> np.ndarray:
+    """
+    Record the arm with frame counts proportional to actual dt[i].
+
+    Each waypoint i is held for  max(1, round(dt[i] * SLOWDOWN_FACTOR * FPS))
+    frames, so high-curvature regions (larger dt after local scaling) receive
+    more frames and appear visually slower.
+
+    Returns the per-waypoint frame-count array for sanity reporting.
+    """
+    import cv2
+
+    actual_duration = float(timestamps[-1])
+    overlay_text = (
+        f"Slow-motion {SLOWDOWN_FACTOR:.0f}x  |  "
+        f"Actual trajectory: {actual_duration:.3f}s"
+    )
+
+    dt = np.diff(timestamps, prepend=timestamps[0])   # dt[0] = dt[1] as leading edge
+    dt[0] = dt[1]                                      # first waypoint: same hold as second
+    frame_counts = np.maximum(1, np.round(dt * SLOWDOWN_FACTOR * VIDEO_FPS).astype(int))
+
     cam = dict(distance=1.4, yaw=45, pitch=-30, target=[0.3, 0.0, 0.3])
-    with VideoWriter(video_path, fps=30) as vw:
-        for q in q_traj:
+
+    from src.common.visualization import capture_frame
+
+    with VideoWriter(video_path, fps=VIDEO_FPS) as vw:
+        for i, q in enumerate(q_traj):
             robot.set_joints(q)
-            for _ in range(FRAMES_PER_WAYPOINT):
-                vw.capture_and_add(cam)
+            for _ in range(frame_counts[i]):
+                rgb = capture_frame(vw.width, vw.height, cam)
+                bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+                # White stroke + black fill for legibility on any background
+                for color, thickness in [((255, 255, 255), 2), ((0, 0, 0), 1)]:
+                    cv2.putText(bgr, overlay_text, (12, 32),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.7,
+                                color, thickness, cv2.LINE_AA)
+                vw.writer.write(bgr)
+
+    return frame_counts
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -400,9 +446,18 @@ def main():
 
     # ── Video ─────────────────────────────────────────────────────────────
     if not args.no_video:
-        print("Recording video …")
+        print("Recording time-parameterized video "
+              f"({SLOWDOWN_FACTOR:.0f}× slowdown) …")
         video_out.parent.mkdir(parents=True, exist_ok=True)
-        record_video(robot, q_traj, str(video_out))
+        frame_counts = record_video(robot, q_traj, t_scaled, str(video_out))
+        total_frames = int(frame_counts.sum())
+        video_duration = total_frames / VIDEO_FPS
+        print(f"  Total frames: {total_frames}  "
+              f"({video_duration:.2f}s at {VIDEO_FPS} fps)")
+        print(f"  Frames per waypoint — "
+              f"min={frame_counts.min()}  "
+              f"max={frame_counts.max()}  "
+              f"mean={frame_counts.mean():.2f}")
     else:
         print("Skipping video (--no-video).")
 

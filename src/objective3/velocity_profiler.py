@@ -282,13 +282,42 @@ def build_rows(df, q_traj, dq_traj, ddq_traj, t, tcp_speed, vel_ok, accel_ok) ->
 # Video
 # ──────────────────────────────────────────────────────────────────────────────
 
-def record_video(robot: UR5Robot, q_traj: np.ndarray, video_path: str):
+VIDEO_FPS       = 30
+SLOWDOWN_FACTOR = 30.0
+
+
+def record_video(
+    robot: UR5Robot,
+    q_traj: np.ndarray,
+    timestamps: np.ndarray,
+    video_path: str,
+) -> np.ndarray:
+    """Proportional frame-per-waypoint video with slowdown overlay."""
+    import cv2
+    from src.common.visualization import capture_frame
+
+    actual_duration = float(timestamps[-1])
+    overlay_text = (
+        f"Slow-motion {SLOWDOWN_FACTOR:.0f}x  |  "
+        f"Actual trajectory: {actual_duration:.3f}s"
+    )
+    dt = np.diff(timestamps, prepend=timestamps[0])
+    dt[0] = dt[1]
+    frame_counts = np.maximum(1, np.round(dt * SLOWDOWN_FACTOR * VIDEO_FPS).astype(int))
+
     cam = dict(distance=1.4, yaw=45, pitch=-30, target=[0.3, 0.0, 0.3])
-    with VideoWriter(video_path, fps=30) as vw:
-        for q in q_traj:
+    with VideoWriter(video_path, fps=VIDEO_FPS) as vw:
+        for i, q in enumerate(q_traj):
             robot.set_joints(q)
-            for _ in range(FRAMES_PER_WAYPOINT):
-                vw.capture_and_add(cam)
+            for _ in range(frame_counts[i]):
+                rgb = capture_frame(vw.width, vw.height, cam)
+                bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+                for color, thickness in [((255, 255, 255), 2), ((0, 0, 0), 1)]:
+                    cv2.putText(bgr, overlay_text, (12, 32),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.7,
+                                color, thickness, cv2.LINE_AA)
+                vw.writer.write(bgr)
+    return frame_counts
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -415,9 +444,12 @@ def main():
 
     # ── Video ─────────────────────────────────────────────────────────────
     if not args.no_video:
-        print("Recording video …")
+        print(f"Recording time-parameterized video ({SLOWDOWN_FACTOR:.0f}× slowdown) …")
         video_out.parent.mkdir(parents=True, exist_ok=True)
-        record_video(robot, q_traj, str(video_out))
+        fc = record_video(robot, q_traj, t, str(video_out))
+        total_frames = int(fc.sum())
+        print(f"  Total frames: {total_frames}  ({total_frames/VIDEO_FPS:.2f}s at {VIDEO_FPS} fps)")
+        print(f"  Frames per waypoint — min={fc.min()}  max={fc.max()}  mean={fc.mean():.2f}")
     else:
         print("Skipping video (--no-video).")
 
