@@ -24,6 +24,24 @@ OBJ2_COLS = POSE_COLS + [
     "manipulability", "is_singular",
 ]
 
+# Objective 3 output columns (velocity_profiler — internal)
+OBJ3_OUT_COLS = POSE_COLS + [
+    "target_speed_mm_s", "time_s",
+    "q1", "q2", "q3", "q4", "q5", "q6",
+    "dq1", "dq2", "dq3", "dq4", "dq5", "dq6",
+    "ddq1", "ddq2", "ddq3", "ddq4", "ddq5", "ddq6",
+    "tcp_speed_mm_s", "vel_limit_ok", "accel_limit_ok",
+]
+
+# Objective 3 output columns (time_parameterization — primary deliverable)
+OBJ3_TP_COLS = POSE_COLS + [
+    "target_speed_mm_s", "timestamp_s",
+    "q1", "q2", "q3", "q4", "q5", "q6",
+    "q1_dot", "q2_dot", "q3_dot", "q4_dot", "q5_dot", "q6_dot",
+    "q1_ddot", "q2_ddot", "q3_ddot", "q4_ddot", "q5_ddot", "q6_ddot",
+    "tcp_speed_mm_s",
+]
+
 
 # --------------------------------------------------------------------------
 # Quaternion helpers
@@ -85,6 +103,25 @@ def save_obj2_csv(rows: List[dict], path: str):
     print(f"Saved {len(df)} waypoints → {path}")
 
 
+def save_obj3_csv(rows: List[dict], path: str):
+    """
+    Save Objective 3 velocity-profiled trajectory CSV.
+    Each dict must have all OBJ3_OUT_COLS keys.
+    """
+    df = pd.DataFrame(rows, columns=OBJ3_OUT_COLS)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    print(f"Saved {len(df)} waypoints → {path}")
+
+
+def save_obj3_tp_csv(rows: List[dict], path: str):
+    """Save Objective 3 time-parameterised trajectory CSV (OBJ3_TP_COLS)."""
+    df = pd.DataFrame(rows, columns=OBJ3_TP_COLS)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    print(f"Saved {len(df)} waypoints → {path}")
+
+
 # --------------------------------------------------------------------------
 # Readers
 # --------------------------------------------------------------------------
@@ -99,6 +136,17 @@ def load_pose_csv(path: str) -> pd.DataFrame:
     missing = required - set(df.columns)
     if missing:
         raise ValueError(f"CSV missing columns: {missing}")
+    return df
+
+
+def load_obj3_csv(path: str) -> pd.DataFrame:
+    """
+    Load Objective 3 input CSV (pose + target_speed_mm_s).
+    If target_speed_mm_s column is absent, raises ValueError.
+    """
+    df = load_pose_csv(path)
+    if "target_speed_mm_s" not in df.columns:
+        raise ValueError("CSV missing required column: target_speed_mm_s")
     return df
 
 

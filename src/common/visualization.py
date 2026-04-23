@@ -172,6 +172,66 @@ def plot_joint_trajectories(
     print(f"Plot saved → {out_path}")
 
 
+def plot_joint_velocities(
+    times: np.ndarray,          # (T,)
+    dq_traj: np.ndarray,        # (T, 6)  rad/s
+    vel_limits: np.ndarray,     # (6,)    rad/s
+    out_path: str,
+    title: str = "Joint Velocity Trajectory",
+    joint_names: Optional[List[str]] = None,
+):
+    names = joint_names or [f"J{i}" for i in range(dq_traj.shape[1])]
+    fig, axes = plt.subplots(3, 2, figsize=(14, 10), sharex=True)
+    axes = axes.flatten()
+    for i, (name, ax) in enumerate(zip(names, axes)):
+        ax.plot(times, np.degrees(dq_traj[:, i]), color=f"C{i}", lw=1.2)
+        lim_deg = float(np.degrees(vel_limits[i]))
+        ax.axhline( lim_deg, color="red", ls="--", lw=1.0, alpha=0.8, label=f"±{lim_deg:.0f}°/s")
+        ax.axhline(-lim_deg, color="red", ls="--", lw=1.0, alpha=0.8)
+        ax.set_title(name, fontsize=9)
+        ax.set_ylabel("°/s", fontsize=8)
+        ax.legend(fontsize=7, loc="upper right")
+        ax.grid(True, alpha=0.3)
+    for ax in axes[4:]:
+        ax.set_xlabel("Time (s)")
+    fig.suptitle(title)
+    plt.tight_layout()
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_path, dpi=150)
+    plt.close()
+    print(f"Plot saved → {out_path}")
+
+
+def plot_joint_accelerations(
+    times: np.ndarray,          # (T,)
+    ddq_traj: np.ndarray,       # (T, 6)  rad/s²
+    accel_limits: np.ndarray,   # (6,)    rad/s²
+    out_path: str,
+    title: str = "Joint Acceleration Trajectory",
+    joint_names: Optional[List[str]] = None,
+):
+    names = joint_names or [f"J{i}" for i in range(ddq_traj.shape[1])]
+    fig, axes = plt.subplots(3, 2, figsize=(14, 10), sharex=True)
+    axes = axes.flatten()
+    for i, (name, ax) in enumerate(zip(names, axes)):
+        ax.plot(times, np.degrees(ddq_traj[:, i]), color=f"C{i}", lw=1.2)
+        lim_deg = float(np.degrees(accel_limits[i]))
+        ax.axhline( lim_deg, color="red", ls="--", lw=1.0, alpha=0.8, label=f"±{lim_deg:.0f}°/s²")
+        ax.axhline(-lim_deg, color="red", ls="--", lw=1.0, alpha=0.8)
+        ax.set_title(name, fontsize=9)
+        ax.set_ylabel("°/s²", fontsize=8)
+        ax.legend(fontsize=7, loc="upper right")
+        ax.grid(True, alpha=0.3)
+    for ax in axes[4:]:
+        ax.set_xlabel("Time (s)")
+    fig.suptitle(title)
+    plt.tight_layout()
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_path, dpi=150)
+    plt.close()
+    print(f"Plot saved → {out_path}")
+
+
 def plot_joint_derivatives(
     times: np.ndarray,
     q_traj: np.ndarray,     # (T, 6)
